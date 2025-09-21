@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blood Donor Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://unpkg.com/@lottiefiles/dotlottie-wc@0.8.1/dist/dotlottie-wc.js" type="module"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .page {
+            display: none;
+        }
+        .page.active {
+            display: block;
+        }
+        .form-message {
+            margin-top: 1rem;
+            padding: 0.75rem 1.25rem;
+            border-radius: 0.375rem;
+            font-weight: 500;
+        }
+        .form-message.success {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+        .form-message.error {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+        #loading-overlay {
+            display: none; 
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 500ms ease-in-out;
+        }
+        #loading-overlay.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #confirmation-modal {
+            display: none;
+            transition: opacity 300ms ease-in-out;
+        }
+        #confirmation-modal.visible {
+            display: flex;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-white z-50 flex items-center justify-center">
+        <dotlottie-wc src="https://lottie.host/470c3f2e-08b0-453d-81bf-a84b2a942278/YWiSEHdj2w.lottie" style="width: 300px; height: 300px; display: block;" autoplay loop></dotlottie-wc>
+    </div>
+
+    <!-- Confirmation Modal for Deletion -->
+    <div id="confirmation-modal" class="fixed inset-0 bg-gray-900 bg-opacity-60 z-50 items-center justify-center">
+        <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-sm text-center">
+            <i class="fas fa-exclamation-triangle text-4xl text-yellow-500 mb-4"></i>
+            <h2 class="text-xl font-bold mb-2">Are you sure?</h2>
+            <p class="text-gray-600 mb-6">This action cannot be undone. The donor's record will be permanently deleted.</p>
+            <div class="flex justify-center gap-4">
+                <button id="confirm-delete-btn" class="px-6 py-2 rounded-md text-white bg-red-600 hover:bg-red-700">Delete</button>
+                <button id="cancel-delete-btn" class="px-6 py-2 rounded-md text-gray-800 bg-gray-200 hover:bg-gray-300">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mx-auto">
+        <!-- ===== LOGIN PAGE ===== -->
+        <div id="login-page" class="page active">
+            <div class="min-h-screen flex">
+                <div class="hidden lg:flex w-1/2 bg-red-600 relative items-center justify-center">
+                      <div class="absolute bg-black opacity-40 inset-0 z-0"></div>
+                      <div class="z-10 text-center p-12">
+                          <h2 class="text-5xl font-bold text-white mb-4">Donate Blood, Save Lives</h2>
+                          <img src="9445098.jpg" alt="Blood Drop Icon" class="mx-auto my-8 rounded-full shadow-lg">
+                          <p class="text-white text-lg">Be a hero to someone in need. Your single act of kindness can save multiple lives.</p>
+                      </div>
+                </div>
+                <div class="w-full lg:w-1/2 flex items-center justify-center bg-gray-50 p-8">
+                    <div class="max-w-md w-full">
+                        <div class="text-center mb-8">
+                            <i class="fas fa-hand-holding-heart text-5xl text-red-600"></i>
+                            <h1 class="text-3xl font-bold text-gray-800 mt-2">Donor Portal</h1>
+                            <p class="text-gray-600">Welcome to the Donor Management System</p>
+                        </div>
+                        <form id="login-form" class="space-y-6">
+                            <div>
+                                <label for="user-role" class="block text-sm font-medium text-gray-700">Login as</label>
+                                <select id="user-role" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-red-500 focus:border-red-500">
+                                    <option value="user">User</option>
+                                    <option value="admin">Admin</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="username" class="block text-sm font-medium text-gray-700">Username</label>
+                                <input type="text" id="username" value="user" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-red-500 focus:border-red-500">
+                            </div>
+                            <div>
+                                <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                                <input type="password" id="password" value="password" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-red-500 focus:border-red-500">
+                            </div>
+                            <div id="login-error" class="text-red-500 text-sm hidden">Invalid admin credentials.</div>
+                            <button type="submit" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-75">Login</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== USER MAIN PAGE ===== -->
+        <div id="user-main-page" class="page">
+            <header class="bg-white shadow-sm">
+                <div class="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                    <h1 class="text-2xl font-bold text-gray-900">User Dashboard</h1>
+                    <button class="sign-out-btn inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-red-700 bg-red-100 hover:bg-red-200">
+                        <i class="fas fa-sign-out-alt mr-2"></i>Sign Out
+                    </button>
+                </div>
+            </header>
+            <main class="p-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div id="go-to-register-user" class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition-shadow cursor-pointer">
+                        <i class="fas fa-user-plus text-5xl text-blue-500 mb-4"></i>
+                        <h2 class="text-xl font-bold">Register as a Donor</h2>
+                        <p class="text-gray-600 mt-2">Join our community of life-savers.</p>
+                    </div>
+                    <div id="go-to-search-user" class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition-shadow cursor-pointer">
+                        <i class="fas fa-search text-5xl text-green-500 mb-4"></i>
+                        <h2 class="text-xl font-bold">Search for a Donor</h2>
+                        <p class="text-gray-600 mt-2">Find donors by blood group and location.</p>
+                    </div>
+                </div>
+                <div class="w-full mt-16 flex flex-col items-center">
+                    <img src="erasebg-transformed (1).png" alt="Blood Donation Campaign" class="rounded-lg shadow-lg border border-gray-200 w-full max-w-xl">
+                    <p class="mt-4 text-gray-600 text-lg">Your contribution makes a world of difference.</p>
+                </div>
+            </main>
+        </div>
+        
+        <!-- ===== ADMIN MAIN PAGE ===== -->
+        <div id="admin-main-page" class="page">
+             <header class="bg-white shadow-sm">
+                <div class="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                    <h1 class="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
+                    <button class="sign-out-btn inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-red-700 bg-red-100 hover:bg-red-200">
+                        <i class="fas fa-sign-out-alt mr-2"></i>Sign Out
+                    </button>
+                </div>
+            </header>
+            <main class="p-8">
+                 <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div id="go-to-view-all-admin" class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition-shadow cursor-pointer">
+                        <i class="fas fa-users text-5xl text-purple-500 mb-4"></i>
+                        <h2 class="text-xl font-bold">View All Donors</h2>
+                        <p class="text-gray-600 mt-2">Manage the complete list of donors.</p>
+                    </div>
+                     <div id="go-to-search-admin" class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition-shadow cursor-pointer">
+                        <i class="fas fa-search text-5xl text-green-500 mb-4"></i>
+                        <h2 class="text-xl font-bold">Search for a Donor</h2>
+                        <p class="text-gray-600 mt-2">Find specific donors by criteria.</p>
+                    </div>
+                    <div id="go-to-blood-banks-admin" class="bg-white rounded-lg shadow p-6 text-center hover:shadow-lg transition-shadow cursor-pointer">
+                        <i class="fas fa-clinic-medical text-5xl text-yellow-500 mb-4"></i>
+                        <h2 class="text-xl font-bold">Donor Location Summary</h2>
+                        <p class="text-gray-600 mt-2">View donor counts by location.</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- ===== REGISTER DONOR PAGE (Shared) ===== -->
+        <div id="register-page" class="page p-8">
+            <header class="flex justify-between items-center mb-8">
+                <button class="back-to-main text-red-600 hover:text-red-800 font-medium"><i class="fas fa-arrow-left"></i> Back to Menu</button>
+                <h1 class="text-3xl font-bold text-gray-800">Donor Registration</h1>
+                <div></div>
+            </header>
+             <div class="grid lg:grid-cols-2 gap-8">
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4">Eligibility to Donate Blood</h2>
+                    <ul class="space-y-3 text-gray-700">
+                        <li class="flex items-start"><i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i><span><b>Age:</b> Between 18 and 65 years.</span></li>
+                        <li class="flex items-start"><i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i><span><b>Weight:</b> Minimum of 50 kg.</span></li>
+                        <li class="flex items-start"><i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i><span><b>Health:</b> Must be in good health and feeling well.</span></li>
+                        <li class="flex items-start"><i class="fas fa-times-circle text-red-500 mt-1 mr-3"></i><span><b>Cannot Donate If:</b> You have a cold, flu, sore throat, or any infections.</span></li>
+                        <li class="flex items-start"><i class="fas fa-times-circle text-red-500 mt-1 mr-3"></i><span><b>Diseases:</b> Cannot donate if you have ever tested positive for HIV, Hepatitis B or C.</span></li>
+                        <li class="flex items-start"><i class="fas fa-times-circle text-red-500 mt-1 mr-3"></i><span><b>Tattoos/Piercings:</b> Must wait 6 months after getting a tattoo or piercing.</span></li>
+                    </ul>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow">
+                    <form id="add-donor-form" class="space-y-4">
+                        <input id="reg-name" type="text" placeholder="Full Name" class="w-full p-3 border border-gray-300 rounded-md" required>
+                        <select id="reg-blood-group" class="w-full p-3 border border-gray-300 rounded-md" required>
+                            <option value="" disabled selected>Select Blood Group</option>
+                            <option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option>
+                            <option value="AB+">AB+</option><option value="AB-">AB-</option><option value="O+">O+</option><option value="O-">O-</option>
+                        </select>
+                        <input id="reg-phone" type="tel" placeholder="Phone Number" class="w-full p-3 border border-gray-300 rounded-md" required>
+                        <input id="reg-city" type="text" placeholder="City / Location" class="w-full p-3 border border-gray-300 rounded-md" required>
+                        <input id="reg-dob" type="text" onfocus="(this.type='date')" onblur="(this.type='text')" placeholder="Date of Birth" class="w-full p-3 border border-gray-300 rounded-md" required>
+                        <div class="flex items-start">
+                            <input id="eligibility-check" type="checkbox" class="h-4 w-4 text-red-600 border-gray-300 rounded focus:ring-red-500 mt-1">
+                            <label for="eligibility-check" class="ml-2 block text-sm text-gray-900">I have read the eligibility criteria and confirm I am eligible to donate.</label>
+                        </div>
+                        <button id="register-btn" type="submit" class="w-full py-3 px-4 rounded-md text-white font-semibold bg-red-600 hover:bg-red-700 disabled:bg-gray-400" disabled>Register Now</button>
+                    </form>
+                    <div id="register-form-message" class="form-message hidden"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SEARCH DONOR PAGE (Shared) ===== -->
+        <div id="search-page" class="page p-8">
+            <header class="flex justify-between items-center mb-8">
+                <button class="back-to-main text-red-600 hover:text-red-800 font-medium"><i class="fas fa-arrow-left"></i> Back to Menu</button>
+                <h1 class="text-3xl font-bold text-gray-800">Search for Donors</h1>
+                <div></div>
+            </header>
+            <div class="bg-white p-6 rounded-lg shadow">
+                <form id="search-form" class="grid sm:grid-cols-3 gap-4 items-end">
+                    <div class="form-group">
+                        <label for="search-blood-group" class="block text-sm font-medium text-gray-700">Blood Group</label>
+                        <select id="search-blood-group" class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-red-500 focus:border-red-500">
+                            <option value="">Any</option>
+                            <option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option>
+                            <option value="AB+">AB+</option><option value="AB-">AB-</option><option value="O+">O+</option><option value="O-">O-</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="search-city" class="block text-sm font-medium text-gray-700">City / Location</label>
+                        <input type="text" id="search-city" placeholder="e.g., Thiruvananthapuram" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm">
+                    </div>
+                    <button type="submit" class="w-full sm:w-auto justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700">Search</button>
+                </form>
+
+                <div id="search-results-container" class="mt-8">
+                    <div class="flex justify-end mb-4">
+                         <button id="download-pdf-btn" class="hidden inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700">
+                             <i class="fas fa-file-pdf mr-2"></i>Download as PDF
+                         </button>
+                    </div>
+                    <div id="search-results-list" class="overflow-x-auto"></div>
+                    <p id="no-results-message" class="text-center text-gray-500 py-8 hidden">No donors found matching your criteria.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== VIEW ALL DONORS PAGE (Admin Only) ===== -->
+        <div id="view-all-page" class="page p-8">
+             <header class="flex justify-between items-center mb-8">
+                <button class="back-to-main text-red-600 hover:text-red-800 font-medium"><i class="fas fa-arrow-left"></i> Back to Menu</button>
+                <h1 class="text-3xl font-bold text-gray-800">All Registered Donors</h1>
+                <div></div>
+            </header>
+            <div class="bg-white p-6 rounded-lg shadow">
+                <div id="view-all-list" class="overflow-x-auto"></div>
+                <p id="view-all-no-results" class="text-center text-gray-500 py-8 hidden">There are no registered donors yet.</p>
+            </div>
+        </div>
+        
+        <!-- ===== BLOOD BANK DETAILS PAGE (Admin Only) ===== -->
+        <div id="blood-bank-page" class="page p-8">
+             <header class="flex justify-between items-center mb-8">
+                <button class="back-to-main text-red-600 hover:text-red-800 font-medium"><i class="fas fa-arrow-left"></i> Back to Menu</button>
+                <h1 class="text-3xl font-bold text-gray-800">Donor Location Summary</h1>
+                <div></div>
+            </header>
+            <div class="bg-white p-6 rounded-lg shadow">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Location</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Blood Group</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Number of Donors</th>
+                            </tr>
+                        </thead>
+                        <tbody id="blood-bank-list" class="bg-white divide-y divide-gray-200">
+                            <!-- Donor summary data will be dynamically inserted here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const API_BASE_URL = 'http://localhost:3000/api'; 
+        const pages = document.querySelectorAll('.page');
+        const loginForm = document.getElementById('login-form');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const addDonorForm = document.getElementById('add-donor-form');
+        const eligibilityCheck = document.getElementById('eligibility-check');
+        const registerBtn = document.getElementById('register-btn');
+        const searchForm = document.getElementById('search-form');
+        const downloadPdfBtn = document.getElementById('download-pdf-btn');
+
+        const confirmationModal = document.getElementById('confirmation-modal');
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+        const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+        let donorIdToDelete = null;
+        let currentUserRole = null; 
+
+        const navigateTo = (pageId) => {
+            pages.forEach(page => page.classList.toggle('active', page.id === pageId));
+        };
+
+        // --- NAVIGATION ---
+        document.getElementById('go-to-register-user').addEventListener('click', () => navigateTo('register-page'));
+        document.getElementById('go-to-search-user').addEventListener('click', () => navigateTo('search-page'));
+        document.getElementById('go-to-view-all-admin').addEventListener('click', () => {
+            fetchAllDonors();
+            navigateTo('view-all-page');
+        });
+        document.getElementById('go-to-search-admin').addEventListener('click', () => navigateTo('search-page'));
+        document.getElementById('go-to-blood-banks-admin').addEventListener('click', () => {
+            populateBloodBankDetails();
+            navigateTo('blood-bank-page');
+        });
+        
+        document.querySelectorAll('.back-to-main').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetPage = currentUserRole === 'admin' ? 'admin-main-page' : 'user-main-page';
+                navigateTo(targetPage);
+            });
+        });
+         document.querySelectorAll('.sign-out-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentUserRole = null;
+                navigateTo('login-page');
+            });
+        });
+
+        // --- AUTHENTICATION ---
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const role = document.getElementById('user-role').value;
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const loginError = document.getElementById('login-error');
+            const isAdminLogin = role === 'admin';
+            const isAdminCredentialsValid = username === 'admin' && password === 'adminpass';
+            
+            if (isAdminLogin && !isAdminCredentialsValid) {
+                loginError.classList.remove('hidden');
+                return;
+            }
+
+            loginError.classList.add('hidden');
+            currentUserRole = role;
+            loadingOverlay.style.display = 'flex';
+            setTimeout(() => loadingOverlay.classList.add('visible'), 10);
+            
+            const hideLoaderAndNavigate = () => {
+                loadingOverlay.classList.remove('visible');
+                loadingOverlay.addEventListener('transitionend', () => {
+                    const targetPage = isAdminLogin ? 'admin-main-page' : 'user-main-page';
+                    navigateTo(targetPage);
+                    loadingOverlay.style.display = 'none';
+                }, { once: true });
+            };
+            setTimeout(hideLoaderAndNavigate, 2000);
+        });
+
+        // --- REGISTRATION ---
+        eligibilityCheck.addEventListener('change', () => {
+            registerBtn.disabled = !eligibilityCheck.checked;
+        });
+
+        addDonorForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const messageDiv = document.getElementById('register-form-message');
+            const donorData = {
+                firstName: document.getElementById('reg-name').value.split(' ')[0],
+                lastName: document.getElementById('reg-name').value.split(' ').slice(1).join(' ') || '',
+                email: `${document.getElementById('reg-phone').value}@email.com`, 
+                phoneNumber: document.getElementById('reg-phone').value,
+                bloodGroup: document.getElementById('reg-blood-group').value,
+                dateOfBirth: document.getElementById('reg-dob').value,
+                city: document.getElementById('reg-city').value
+            };
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/donors`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(donorData)
+                });
+                if (!response.ok) throw new Error('Failed to register donor.');
+                
+                messageDiv.textContent = 'Thank you for registering! You are a true hero.';
+                messageDiv.className = 'form-message success';
+                messageDiv.classList.remove('hidden');
+                addDonorForm.reset();
+                eligibilityCheck.checked = false;
+                registerBtn.disabled = true;
+
+                setTimeout(() => {
+                    messageDiv.classList.add('hidden');
+                    const targetPage = currentUserRole === 'admin' ? 'admin-main-page' : 'user-main-page';
+                    navigateTo(targetPage);
+                }, 3000);
+
+            } catch (error) {
+                console.error('Registration Error:', error);
+                messageDiv.textContent = 'Registration failed. Please try again later.';
+                messageDiv.className = 'form-message error';
+                messageDiv.classList.remove('hidden');
+            }
+        });
+
+        // --- TABLE RENDERING LOGIC ---
+        const renderDonorTable = (containerId, donors) => {
+            const container = document.getElementById(containerId);
+            const noResultsMsg = container.nextElementSibling;
+            container.innerHTML = ''; 
+
+            if (!donors || donors.length === 0) {
+                noResultsMsg.classList.remove('hidden');
+                if (containerId === 'search-results-list') downloadPdfBtn.classList.add('hidden');
+            } else {
+                noResultsMsg.classList.add('hidden');
+                if (containerId === 'search-results-list') downloadPdfBtn.classList.remove('hidden');
+                const table = document.createElement('table');
+                table.className = 'min-w-full divide-y divide-gray-200';
+                
+                const actionsHeader = currentUserRole === 'admin' ? '<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>' : '';
+                
+                table.innerHTML = `
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Blood Group</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">City</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Contact</th>
+                            ${actionsHeader}
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200"></tbody>
+                `;
+                const tbody = table.querySelector('tbody');
+                donors.forEach(donor => {
+                    const row = document.createElement('tr');
+                    const fullName = `${donor.first_name} ${donor.last_name}`;
+                    
+                    const actionsCell = currentUserRole === 'admin' ? `
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <button class="delete-btn text-red-600 hover:text-red-900" data-donor-id="${donor.donor_id}">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </td>` : '';
+
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap">${fullName}</td>
+                        <td class="px-6 py-4 whitespace-nowrap"><span class="px-2 inline-flex text-xs font-semibold rounded-full bg-red-100 text-red-800">${donor.blood_group}</span></td>
+                        <td class="px-6 py-4 whitespace-nowrap">${donor.city}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${donor.phone_number}</td>
+                        ${actionsCell}
+                    `;
+                    tbody.appendChild(row);
+                });
+                container.appendChild(table);
+            }
+        };
+        
+        // --- DELETE DONOR LOGIC with MODAL ---
+        function showDeleteModal(donorId) {
+            donorIdToDelete = donorId;
+            confirmationModal.classList.add('visible');
+        }
+
+        function hideDeleteModal() {
+            donorIdToDelete = null;
+            confirmationModal.classList.remove('visible');
+        }
+
+        async function deleteDonor(donorId) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/donors/${donorId}`, {
+                    method: 'DELETE',
+                });
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({ message: 'Could not retrieve error details.' }));
+                    throw new Error(`Server responded with status ${response.status}. Message: ${errorData.message}`);
+                }
+                const currentPage = document.querySelector('.page.active').id;
+                if (currentPage === 'view-all-page') fetchAllDonors();
+                else if (currentPage === 'search-page') searchForm.dispatchEvent(new Event('submit'));
+            } catch (error) {
+                console.error('Delete Error:', error);
+                alert(`Could not delete donor. Reason: ${error.message}`);
+            } finally {
+                hideDeleteModal();
+            }
+        }
+
+        confirmDeleteBtn.addEventListener('click', () => {
+            if (donorIdToDelete) deleteDonor(donorIdToDelete);
+        });
+        cancelDeleteBtn.addEventListener('click', hideDeleteModal);
+        document.body.addEventListener('click', (e) => {
+            const deleteButton = e.target.closest('.delete-btn');
+            if (deleteButton) {
+                const donorId = deleteButton.dataset.donorId;
+                showDeleteModal(donorId);
+            }
+        });
+
+        // --- FETCH & SEARCH LOGIC ---
+        searchForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const bloodGroup = document.getElementById('search-blood-group').value;
+            const city = document.getElementById('search-city').value;
+            const query = new URLSearchParams({ bloodGroup, city }).toString();
+            try {
+                const response = await fetch(`${API_BASE_URL}/donors?${query}`);
+                if (!response.ok) throw new Error('Failed to fetch search results.');
+                const results = await response.json();
+                renderDonorTable('search-results-list', results);
+            } catch (error) {
+                console.error('Search Error:', error);
+                document.getElementById('no-results-message').classList.remove('hidden');
+            }
+        });
+
+        async function fetchAllDonors() {
+             try {
+                const response = await fetch(`${API_BASE_URL}/donors`);
+                if (!response.ok) throw new Error('Failed to fetch donors.');
+                const donors = await response.json();
+                renderDonorTable('view-all-list', donors);
+            } catch (error) {
+                console.error('Fetch All Donors Error:', error);
+                 document.getElementById('view-all-no-results').classList.remove('hidden');
+            }
+        }
+        
+        // --- BLOOD BANK DETAILS LOGIC ---
+        async function populateBloodBankDetails() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/donors`);
+                if (!response.ok) throw new Error('Could not fetch donor data for counts.');
+                const donors = await response.json();
+
+                const cityBloodGroupCounts = donors.reduce((acc, donor) => {
+                    const city = donor.city;
+                    const bloodGroup = donor.blood_group;
+                    if (!acc[city]) {
+                        acc[city] = {};
+                    }
+                    if (!acc[city][bloodGroup]) {
+                        acc[city][bloodGroup] = 0;
+                    }
+                    acc[city][bloodGroup]++;
+                    return acc;
+                }, {});
+
+                const tbody = document.getElementById('blood-bank-list');
+                tbody.innerHTML = ''; 
+
+                const sortedCities = Object.keys(cityBloodGroupCounts).sort();
+
+                if (sortedCities.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="3" class="text-center p-4">No donor data available to display summary.</td></tr>`;
+                    return;
+                }
+
+                sortedCities.forEach(city => {
+                    const bloodGroups = cityBloodGroupCounts[city];
+                    const sortedBloodGroups = Object.keys(bloodGroups).sort();
+                    
+                    sortedBloodGroups.forEach(bloodGroup => {
+                        const count = bloodGroups[bloodGroup];
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td class="px-6 py-4 whitespace-nowrap">${city}</td>
+                            <td class="px-6 py-4 whitespace-nowrap"><span class="px-2 inline-flex text-xs font-semibold rounded-full bg-red-100 text-red-800">${bloodGroup}</span></td>
+                            <td class="px-6 py-4 whitespace-nowrap"><span class="font-bold text-lg">${count}</span></td>
+                        `;
+                        tbody.appendChild(row);
+                    });
+                });
+
+            } catch (error) {
+                console.error('Blood Bank Details Error:', error);
+                const tbody = document.getElementById('blood-bank-list');
+                tbody.innerHTML = `<tr><td colspan="3" class="text-center text-red-500 p-4">${error.message}</td></tr>`;
+            }
+        }
+
+        // --- PDF DOWNLOAD ---
+        downloadPdfBtn.addEventListener('click', () => {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.setFontSize(18);
+            doc.text("Blood Donor Search Results", 14, 22);
+            const table = document.querySelector('#search-results-list table');
+            if (table) {
+                const tableClone = table.cloneNode(true);
+                // Conditionally remove the 'Actions' column only if the user is an admin
+                if (currentUserRole === 'admin') {
+                    Array.from(tableClone.rows).forEach(row => {
+                        row.deleteCell(-1); 
+                    });
+                }
+                doc.autoTable({
+                    html: tableClone,
+                    startY: 30,
+                    headStyles: { fillColor: [220, 38, 38] }, 
+                });
+                doc.save('donor-list.pdf');
+            } else {
+                alert('No data available to download.');
+            }
+        });
+    });
+    </script>
+</body>
+</html>
+
